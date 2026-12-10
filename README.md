@@ -118,7 +118,7 @@ The lowest-inertia hour of the day has moved from **03:00 (night, low demand) in
 
 - Midday inertia per MW of demand fell **10.5%** from 2024 to 2026 while the midday solar share doubled. The relative drop is the same if every H is 30% lower or higher, so it does not depend on the assumed constants.
 - Solar is not the only driver: hydrology and thermal dispatch move inertia by a similar amount from month to month (midday inertia recovered in the second half of 2026 with solar steady near 22%). The band in the last chart shows that spread.
-- The worst-case initial rate of change of frequency (RoCoF) after losing a 300 MW unit rose from 0.43 to 0.49 Hz/s. That is close to the 0.5 Hz/s limit Ireland operated under before raising it to 1 Hz/s as wind grew, and the trend points the wrong way as solar keeps growing.
+- The worst-case initial rate of change of frequency (RoCoF) after losing a 300 MW unit rose from 0.43 to 0.49 Hz/s. For reference, the all-island grid of Ireland and Northern Ireland operated with a 0.5 Hz/s limit and, after a multi-year trial, adopted 1 Hz/s (measured over a rolling 500 ms) in 2023 so it could run with more wind ([EirGrid](https://renewables-grid.eu/app/uploads/2023/12/20242501_RoCoF_Limit_EirGrid.pdf)). The values here are the initial RoCoF, which is higher than a 500 ms average, so the comparison is conservative; the trend still points the wrong way as solar keeps growing.
 
 **Limits.** This is an estimate from public data, not XM's operational inertia. It ignores motor-load inertia and the synthetic inertia some plants may provide, and RoCoF uses a single-bus model (no regional differences).
 
