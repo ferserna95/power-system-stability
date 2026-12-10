@@ -157,7 +157,6 @@ The classical model is the standard first-swing screening tool. It ignores excit
 ## Roadmap
 
 - Regional inertia (Caribbean vs. interior areas) and frequency nadir with governor response.
-- Feed the hourly inertia series into [XM Lakehouse](https://github.com/ferserna95/xm-lakehouse) as a gold table.
 
 ## License
 
