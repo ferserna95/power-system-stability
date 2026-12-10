@@ -14,6 +14,7 @@ When a short circuit hits a transmission line, protection has a limited time to 
 - **Swing-equation simulation** of the fault and its clearing (SciPy `solve_ivp`, DOP853)
 - **Critical clearing time** by bisection, and **contingency screening** of a fault at each end of every line
 - **Inertia sensitivity**: the same analysis with every inertia constant H scaled down
+- **Colombia's real grid inertia**: hourly kinetic energy and RoCoF estimated from 25,560 hours of XM generation data
 
 ## Validation
 
@@ -84,6 +85,43 @@ Scaling every H down shows how a lower-inertia grid behaves: at 60% of the origi
 | 60% | 125 | −23% |
 | 40% | 102 | −37% |
 
+## Colombia's grid inertia from real data
+
+The WSCC case shows *why* inertia matters. This part measures *how much* Colombia's grid actually has, hour by hour, from XM's public data: 25,560 hours of generation by plant, January 2024 to November 2026.
+
+**Method.** Each hydro, thermal and cogeneration plant that is generating adds kinetic energy `H × S`; solar and wind plants connect through inverters and add none. Which units run inside each plant is not public, so the estimate is a band. The low end assumes only the capacity needed for the hour's output is spinning, and the high end assumes the plant's whole net effective capacity is. The charts use the midpoint. Inertia constants by technology (hydro 3 s, thermal 4 s, cogeneration 2.5 s) are mid-range values from Kundur (1994).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/inertia_daily_profile_dark.png">
+  <img alt="Inertia over an average day" src="docs/figures/inertia_daily_profile_light.png">
+</picture>
+
+The lowest-inertia hour of the day has moved from **03:00 (night, low demand) in 2024 to 09:00 in 2026**, when solar is ramping up and has displaced hydro and thermal units.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/inertia_midday_trend_dark.png">
+  <img alt="Midday solar share and inertia by month" src="docs/figures/inertia_midday_trend_light.png">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/inertia_vs_solar_dark.png">
+  <img alt="Midday inertia by solar share" src="docs/figures/inertia_vs_solar_light.png">
+</picture>
+
+| Year | Solar share, all hours | Solar share, 11:00-14:00 | Inertia, 11:00-14:00 (s, demand base) | Lowest-inertia hour | Worst-case RoCoF, 300 MW trip (Hz/s) |
+|---|---|---|---|---|---|
+| 2024 | 3.8% | 11.1% | 4.25 | 03:00 | 0.43 |
+| 2025 | 5.1% | 14.8% | 3.87 | 03:00 | 0.48 |
+| 2026 (Jan-Nov) | 7.7% | 22.0% | 3.80 | 09:00 | 0.49 |
+
+**Findings**
+
+- Midday inertia per MW of demand fell **10.5%** from 2024 to 2026 while the midday solar share doubled. The relative drop is the same if every H is 30% lower or higher, so it does not depend on the assumed constants.
+- Solar is not the only driver: hydrology and thermal dispatch move inertia by a similar amount from month to month (midday inertia recovered in the second half of 2026 with solar steady near 22%). The band in the last chart shows that spread.
+- The worst-case initial rate of change of frequency (RoCoF) after losing a 300 MW unit rose from 0.43 to 0.49 Hz/s. That is close to the 0.5 Hz/s limit Ireland operated under before raising it to 1 Hz/s as wind grew, and the trend points the wrong way as solar keeps growing.
+
+**Limits.** This is an estimate from public data, not XM's operational inertia. It ignores motor-load inertia and the synthetic inertia some plants may provide, and RoCoF uses a single-bus model (no regional differences).
+
 ## Usage
 
 ```python
@@ -96,7 +134,7 @@ critical_clearing_time(model, fault)        # ≈ 0.161 s
 simulate(model, fault, t_clear=0.083).stable  # True
 ```
 
-Regenerate the figures and tables with `python scripts/make_figures.py`.
+Regenerate the figures and tables with `python scripts/make_figures.py` (WSCC) and `python scripts/colombia_inertia.py` (Colombia). Refresh the XM data with `pip install -e ".[xm]"` and `python scripts/fetch_xm.py`.
 
 ## Repository structure
 
@@ -105,8 +143,10 @@ src/gridstab/
   cases.py      WSCC 9-bus data
   network.py    admittance matrix and power flow
   dynamics.py   classical model, Kron reduction, simulation, CCT
+  inertia.py    system inertia and RoCoF from generation by technology
+data/           hourly XM generation by technology (from scripts/fetch_xm.py)
 tests/          validation against published results
-scripts/        figures and result tables
+scripts/        XM download, figures and result tables
 docs/figures/   plots used in this README
 ```
 
@@ -116,7 +156,8 @@ The classical model is the standard first-swing screening tool. It ignores excit
 
 ## Roadmap
 
-- **Colombia's grid inertia:** estimate the inertia of the Colombian power system hour by hour from XM generation data (see [XM Lakehouse](https://github.com/ferserna95/xm-lakehouse)), and its effect on frequency stability as solar generation grows.
+- Regional inertia (Caribbean vs. interior areas) and frequency nadir with governor response.
+- Feed the hourly inertia series into [XM Lakehouse](https://github.com/ferserna95/xm-lakehouse) as a gold table.
 
 ## License
 
