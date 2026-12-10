@@ -39,13 +39,19 @@ pytest
 
 A fault at bus 7 cleared by tripping line 5-7 has a CCT of **161 ms**. Cleared 10 ms earlier, the generators swing and recover. Cleared 10 ms later, generators 2 and 3 pull away from generator 1 and the system loses synchronism (the simulation stops there).
 
-![Swing curves](docs/figures/swing_curves.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/swing_curves_dark.png">
+  <img alt="Swing curves" src="docs/figures/swing_curves_light.png">
+</picture>
 
 ### Contingency screening
 
 The same calculation for a fault at each end of every line ranks the contingencies by severity. Faults next to the generator buses (7, 9 and 8) leave the least time to clear.
 
-![CCT screening](docs/figures/cct_screening.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/cct_screening_dark.png">
+  <img alt="CCT screening" src="docs/figures/cct_screening_light.png">
+</picture>
 
 | Contingency | CCT (ms) |
 |---|---|
@@ -66,7 +72,10 @@ The same calculation for a fault at each end of every line ranks the contingenci
 
 Scaling every H down shows how a lower-inertia grid behaves: at 60% of the original inertia the CCT falls by 23%, and at 40% by 37%.
 
-![CCT vs inertia](docs/figures/cct_vs_inertia.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/cct_vs_inertia_dark.png">
+  <img alt="CCT vs inertia" src="docs/figures/cct_vs_inertia_light.png">
+</picture>
 
 | Inertia (% of H) | CCT (ms) | Change |
 |---|---|---|
