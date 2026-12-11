@@ -1,6 +1,9 @@
 # ⚡ Power System Stability
 
 [![tests](https://github.com/ferserna95/power-system-stability/actions/workflows/ci.yml/badge.svg)](https://github.com/ferserna95/power-system-stability/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.12-blue)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
 **Transient stability of multimachine power grids, built from first principles and validated against the textbook benchmark.**
 
