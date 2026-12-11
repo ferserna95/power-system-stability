@@ -1,0 +1,337 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{microtype}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[capitalise,noabbrev]{cleveref}
+\usepackage{authblk}
+
+\renewcommand\Affilfont{\small}
+\newcommand{\Ek}{E_k}
+\newcommand{\Hsys}{H_{\mathrm{sys}}}
+
+\title{\textbf{Losing Spin: Measuring the Decline of Synchronous Inertia\\in Colombia's Power System and Its Cost in Transient Stability Margin}}
+\author{Fernando Serna}
+\affil{Bogot\'a, Colombia\\\texttt{luis.serna@utp.edu.co}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Inverter-based solar generation is growing quickly in Colombia's national interconnected system (SIN), but the system operator does not publish an estimate of how much synchronous inertia remains on the grid. We estimate it hour by hour from public data: 25,560 hours of plant-level generation and net effective capacity published by XM, from January 2024 to November 2026. Each synchronous plant contributes stored kinetic energy $H\cdot S$, and because unit commitment inside plants is not public we report a lower and an upper bound. Over the study period, the midday (11:00--14:00) solar share doubled from 11.1\% to 22.0\%, and midday inertia on a demand base fell from 4.25\,s to 3.80\,s ($-10.5$\%). The relative decline is exactly invariant to the assumed inertia constants. A regression with day-block bootstrap intervals shows that, at a fixed thermal share, each additional 10 percentage points of solar share lowers midday inertia by 0.26\,s (95\% CI 0.25--0.28\,s), while thermal dispatch, driven by hydrology, moves inertia by a comparable amount. The hour of minimum inertia moved from 03:00 in 2024 to 09:00 in 2026, and the worst-case initial rate of change of frequency (RoCoF) after a 300\,MW trip rose from 0.43 to 0.49\,Hz/s. To translate these figures into a stability margin, we build a validated classical-model transient stability solver and show, on the WSCC 9-bus benchmark, that the critical clearing time (CCT) scales exactly as $\sqrt{H}$. A 10.5\% loss of inertia therefore costs about 5.4\% of the time protection has to clear a fault (161\,ms $\to$ 152\,ms in the benchmark). All data, code and figures are open and reproducible.
+\end{abstract}
+
+\section{Introduction}
+
+The rotating masses of synchronous generators store kinetic energy that the grid draws on in the first seconds after a disturbance. This \emph{inertia} slows the initial rate of change of frequency after a loss of generation, and it slows the rotor-angle swings that decide whether generators remain in synchronism after a short circuit~\cite{kundur1994,kundur2004}. Solar photovoltaic plants and most wind plants connect through power electronic converters and, unless specifically controlled to do so, contribute no inertia~\cite{tielens2016,ulbig2014,milano2018}. As they displace synchronous units, system inertia becomes lower and more variable in time~\cite{ulbig2014,fernandez2019}, a change significant enough that the IEEE and CIGRE revisited the formal classification of power system stability to include converter-driven phenomena~\cite{hatziargyriou2021}.
+
+Low inertia is not a reason for alarm in itself: operators of systems with very high shares of variable renewables have adapted their practices, and fast frequency response, synthetic inertia and grid-forming converters can supply what rotating mass used to~\cite{denholm2020,tamrakar2017}. The grid of Ireland and Northern Ireland, for example, raised its RoCoF operating limit from 0.5 to 1\,Hz/s in May 2023 after a multi-year trial, explicitly to accommodate more non-synchronous generation~\cite{eirgrid2024}. Adaptation of this kind, however, starts from knowing how much inertia the system has and how fast it is changing.
+
+Colombia is an interesting case. Its generation mix is dominated by hydropower, with thermal plants dispatched heavily in dry years, and utility-scale solar has entered the system rapidly since 2023. The system operator, XM, publishes detailed hourly generation by plant through a public API~\cite{xmapi}, but not an estimate of system inertia. This paper fills that gap with an open, reproducible estimate, and links it to a stability quantity that protection engineers recognise: the critical clearing time.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+  \item An hourly estimate of the kinetic energy stored in Colombia's synchronous generators from January 2024 to November 2026 (25,560 hours), built only from public XM data, with explicit lower and upper bounds for the unknown unit commitment inside each plant (\cref{sec:inertia-method}).
+  \item Evidence that midday inertia fell by 10.5\% while the midday solar share doubled, that this relative decline does not depend on the assumed inertia constants, and a decomposition of the variation between solar penetration and hydrology-driven thermal dispatch (\cref{sec:results-colombia}).
+  \item A transient stability solver for multimachine systems, validated against the WSCC 9-bus benchmark of Anderson and Fouad~\cite{anderson2003}, and a proof and numerical confirmation that, in the undamped classical model, the critical clearing time scales exactly as $\sqrt{H}$ (\cref{sec:stability-method,sec:results-wscc}).
+  \item A translation of the observed inertia decline into lost clearing time, and an open-source release of all code, data and figures.\footnote{\url{https://github.com/ferserna95/power-system-stability}, release v0.1.0.}
+\end{enumerate}
+
+\section{Background}
+\label{sec:background}
+
+A synchronous machine with inertia constant $H_i$ (in seconds, on its own rating $S_i$) stores kinetic energy $H_i S_i$ at synchronous speed~\cite{kundur1994}. For the system as a whole, the stored energy is the sum over all machines that are online,
+\begin{equation}
+  \Ek = \sum_{i \in \mathcal{G}_{\text{online}}} H_i S_i ,
+  \label{eq:ek}
+\end{equation}
+and it is convenient to express it relative to the load being served, as a system inertia constant on a demand base,
+\begin{equation}
+  \Hsys = \frac{\Ek}{P_{\text{demand}}} \quad \text{(s)}.
+  \label{eq:hsys}
+\end{equation}
+Immediately after a sudden loss of generation $\Delta P$, before any governor responds, the aggregated swing equation gives the initial rate of change of frequency
+\begin{equation}
+  \mathrm{RoCoF} = \frac{\Delta P\, f_0}{2\,\Ek},
+  \label{eq:rocof}
+\end{equation}
+with $f_0$ the nominal frequency~\cite{kundur1994,tielens2016}. RoCoF is the quantity that protection relays and operating limits are written against~\cite{eirgrid2024}. Inertia also governs rotor-angle (transient) stability: in the swing equation each machine's acceleration is inversely proportional to $H_i$, so a lower $H$ makes rotors swing apart faster after a fault, and shortens the time available to clear it~\cite{kundur1994,ulbig2014}. \Cref{sec:stability-method} makes this dependence exact for the classical model.
+
+\section{Estimating Colombia's Inertia from Public Data}
+\label{sec:inertia-method}
+
+\paragraph{Data.} We download, for every hour from 1 January 2024 to 30 November 2026, the generation of every plant in the SIN (XM metric \texttt{Gene}), the daily net effective capacity of every plant (\texttt{CapEfecNeta}), the system demand (\texttt{DemaReal}), and the list of resources with their technology~\cite{xmapi}. Plants are classified as hydro, thermal, cogeneration, solar or wind, and aggregated on the fly into hourly totals by technology. For each technology we keep the generation $P_t$ and the summed net effective capacity $C_t$ of the plants that generated in that hour. The resulting file has 25,560 hourly rows (8,784 in 2024, 8,760 in 2025 and 8,016 in January--November 2026). Where a plant's published capacity was missing or below its output, its output is used as capacity; this affected less than 0.3\% of hydro and thermal capacity.
+
+\paragraph{Bounds for the unknown commitment.} Which units are spinning inside each multi-unit plant is not public. We therefore bound $\Ek$ from both sides. The \emph{lower bound} assumes that only the capacity needed for the hour's output is online, every unit at full load, so $S = P_t/\mathrm{pf}$. The \emph{upper bound} assumes that whenever a plant generates, its whole net effective capacity is spinning, so $S = C_t/\mathrm{pf}$:
+\begin{equation}
+  \Ek^{\text{low}} = \sum_{t \in \mathcal{T}} \frac{H_t P_t}{\mathrm{pf}}, \qquad
+  \Ek^{\text{high}} = \sum_{t \in \mathcal{T}} \frac{H_t C_t}{\mathrm{pf}}, \qquad
+  \Ek^{\text{mid}} = \tfrac{1}{2}\left(\Ek^{\text{low}} + \Ek^{\text{high}}\right),
+  \label{eq:bounds}
+\end{equation}
+with $\mathcal{T} = \{\text{hydro}, \text{thermal}, \text{cogeneration}\}$ and a power factor $\mathrm{pf} = 0.9$. Solar and wind contribute zero. Unless stated otherwise, the results use the midpoint; RoCoF is also reported at the lower bound as a worst case.
+
+\paragraph{Inertia constants.} We use $H = 3$\,s for hydro and $H = 4$\,s for thermal units, mid-range values of the typical ranges reported by Kundur~\cite{kundur1994} (2--4\,s for hydraulic units; 2.5--6\,s and 4--10\,s for two- and four-pole thermal units; see also the compilation in~\cite{fernandez2019}). For cogeneration, a heterogeneous group of small units, we assume $H = 2.5$\,s. Because these values are generic, \cref{sec:sensitivity} tests what happens if all of them are 30\% lower or higher.
+
+\paragraph{Indicators.} From \cref{eq:bounds} we compute, hourly, $\Ek$ (GW$\cdot$s), $\Hsys$ from \cref{eq:hsys}, and RoCoF from \cref{eq:rocof} for a reference trip of $\Delta P = 300$\,MW at $f_0 = 60$\,Hz. We call \emph{midday} the three hours beginning at 11:00, 12:00 and 13:00 local time, when solar output peaks.
+
+\section{Transient Stability Model}
+\label{sec:stability-method}
+
+To connect inertia to a stability margin we implement a standard classical-model multimachine solver~\cite{anderson2003,kundur1994}.
+
+\paragraph{Operating point.} An AC power flow in polar form, solved with a Newton-type (Powell hybrid) nonlinear solver from SciPy~\cite{virtanen2020}, gives the pre-fault bus voltages. Each generator is then represented by a constant internal voltage $E'_i\angle\delta_i$ behind its transient reactance $x'_{d,i}$, and loads by constant admittances computed from the pre-fault voltages.
+
+\paragraph{Network reduction.} The network, augmented with the generator internal nodes, is reduced to those nodes by Kron reduction (the Schur complement of the admittance matrix~\cite{dorfler2013}). Three reduced matrices are built: pre-fault, fault-on (a bolted three-phase fault grounds the faulted bus, which is removed before the reduction) and post-fault (the faulted line is tripped).
+
+\paragraph{Dynamics.} The rotor of machine $i$ obeys the swing equation
+\begin{equation}
+  \frac{2H_i}{\omega_s}\,\dot{\omega}_i = P_{m,i} - P_{e,i}(\boldsymbol{\delta}) - D_i\,\omega_i, \qquad \dot{\delta}_i = \omega_i,
+  \label{eq:swing}
+\end{equation}
+with $P_{e,i}(\boldsymbol{\delta}) = \mathrm{Re}\{E_i e^{j\delta_i} \sum_k Y^*_{ik} E_k e^{-j\delta_k}\}$ evaluated with the reduced matrix of each period, $\omega_i$ the speed deviation in rad/s and $\omega_s = 2\pi f_0$. We integrate with the explicit Runge--Kutta method of order 8 (DOP853)~\cite{hairer1993} in SciPy, with relative and absolute tolerances of $10^{-9}$ and $10^{-11}$. A case is declared unstable when the largest rotor-angle separation exceeds $180^\circ$.
+
+\paragraph{Critical clearing time.} For a contingency (fault location and cleared line), the CCT is the longest fault duration after which the system remains stable. We find it by bisection to a tolerance of 0.5\,ms.
+
+\paragraph{Exact $\sqrt{H}$ scaling.} Let all inertia constants be multiplied by the same factor $s>0$ and take $D_i = 0$ (the classical model). Define the scaled time $\tau = t/\sqrt{s}$ and $\tilde{\omega}_i = d\delta_i/d\tau = \sqrt{s}\,\omega_i$. Then \cref{eq:swing} becomes
+\begin{equation}
+  \frac{2H_i s}{\omega_s}\,\frac{d\omega_i}{dt}
+  = \frac{2H_i s}{\omega_s}\,\frac{1}{s}\,\frac{d\tilde{\omega}_i}{d\tau}
+  = \frac{2H_i}{\omega_s}\,\frac{d\tilde{\omega}_i}{d\tau}
+  = P_{m,i} - P_{e,i}(\boldsymbol{\delta}),
+\end{equation}
+which is the original system in the variable $\tau$, with the same initial state (zero speed deviation, pre-fault angles). The trajectory with inertia $sH$ is therefore the original trajectory slowed down by $\sqrt{s}$, and every event time, including the latest admissible clearing time, scales by the same factor:
+\begin{equation}
+  \mathrm{CCT}(sH) = \sqrt{s}\;\mathrm{CCT}(H).
+  \label{eq:sqrt}
+\end{equation}
+This is the classical-model counterpart of the single-machine equal-area result~\cite{kundur1994}. It does not hold with damping, governor or excitation control, which introduce their own time constants; we use it as a first-order screening relation.
+
+\section{Results}
+
+\subsection{Validation on the WSCC 9-bus system}
+\label{sec:results-wscc}
+
+The test system is the WSCC 3-machine, 9-bus system as given by Anderson and Fouad~\cite{anderson2003} (100\,MVA base, 60\,Hz, $H = 23.64$, $6.40$ and $3.01$\,s on the system base). An automated test suite checks the solver against the published values: bus voltages from the power flow agree within 0.001\,pu and $0.1^\circ$; generator outputs within 0.001\,pu; the internal voltages are $E' = 1.0566\angle 2.27^\circ$, $1.0502\angle 19.73^\circ$ and $1.0170\angle 13.17^\circ$\,pu; the reduced admittance matrices before the fault and during a fault at bus 7 agree within 0.002\,pu; and the textbook case of a fault at bus 7 cleared in five cycles (83\,ms) by opening line 5--7 is stable, as in the book.
+
+A fault at bus 7 cleared by tripping line 5--7 has a CCT of 161\,ms. \Cref{fig:swing} shows the rotor angles relative to generator 1 when the fault is cleared 10\,ms before and 10\,ms after the CCT. \Cref{tab:screening} screens a fault at each end of every line. Faults close to the generator buses (7, 9 and 8) leave the least time to clear.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figs/fig_swing.pdf}
+  \caption{Rotor angles relative to generator 1 after a three-phase fault at bus 7 cleared by tripping line 5--7, WSCC 9-bus system. Dotted lines mark the clearing instant. Cleared 10\,ms before the CCT (left), the machines swing and recover; cleared 10\,ms after it (right), generators 2 and 3 lose synchronism with generator 1 and the simulation stops at a $360^\circ$ separation.}
+  \label{fig:swing}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{Critical clearing time for a bolted three-phase fault at each end of every line, cleared by tripping that line (WSCC 9-bus system, classical model).}
+  \label{tab:screening}
+  \begin{tabular}{llr@{\hspace{2.5em}}llr}
+    \toprule
+    Fault bus & Line tripped & CCT (ms) & Fault bus & Line tripped & CCT (ms) \\
+    \midrule
+    7 & 5--7 & 161 & 4 & 4--5 & 308 \\
+    7 & 7--8 & 181 & 4 & 4--6 & 310 \\
+    9 & 6--9 & 214 & 5 & 5--7 & 317 \\
+    9 & 8--9 & 234 & 5 & 4--5 & 383 \\
+    8 & 7--8 & 259 & 6 & 6--9 & 389 \\
+    8 & 8--9 & 302 & 6 & 4--6 & 449 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Inertia sensitivity.} Scaling every $H$ by the same factor and recomputing the CCT of the most severe contingency gives the points in \cref{fig:cct}. They lie on the curve $\mathrm{CCT}_0\sqrt{H/H_0}$ predicted by \cref{eq:sqrt} to within the 0.5\,ms bisection tolerance (\cref{tab:cct}): at 80\% of the original inertia the CCT falls by 11\%, at 60\% by 23\% and at 40\% by 37\%.
+
+\begin{figure}[t]
+  \centering
+  \begin{minipage}[t]{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figs/fig_cct_inertia.pdf}
+    \caption{CCT of the most severe contingency as all inertia constants are scaled. Points: simulation; dashed line: \cref{eq:sqrt}. The shaded band is the midday inertia decline measured in Colombia (\cref{sec:results-colombia}).}
+    \label{fig:cct}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.47\linewidth}
+    \centering
+    \small
+    \vspace{-14.5em}
+    \captionof{table}{CCT for a fault at bus 7 cleared by tripping line 5--7, with all inertia constants scaled.}
+    \label{tab:cct}
+    \begin{tabular}{rrrr}
+      \toprule
+      $H/H_0$ & CCT (ms) & $\mathrm{CCT}_0\sqrt{H/H_0}$ & Change \\
+      \midrule
+      100\% & 161.1 & 161.1 & -- \\
+      90\%  & 152.8 & 152.9 & $-5\%$ \\
+      80\%  & 144.0 & 144.1 & $-11\%$ \\
+      70\%  & 134.8 & 134.8 & $-16\%$ \\
+      60\%  & 124.5 & 124.8 & $-23\%$ \\
+      50\%  & 113.8 & 113.9 & $-29\%$ \\
+      40\%  & 101.6 & 101.9 & $-37\%$ \\
+      \bottomrule
+    \end{tabular}
+  \end{minipage}
+\end{figure}
+
+\subsection{Colombia's inertia, 2024--2026}
+\label{sec:results-colombia}
+
+\Cref{tab:yearly} summarises the indicators by year. The average stored energy (midpoint) was 42.9, 40.5 and 43.2\,GW$\cdot$s in 2024, 2025 and 2026, with a band of roughly $\pm 22\%$ between the lower and upper bounds. Annual averages hide the change that matters, which is concentrated at midday.
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{Indicators by year. Midday: hours beginning 11:00--13:00. $\Hsys$: stored energy (midpoint) divided by demand. Worst-case RoCoF uses the lower bound of $\Ek$ and a 300\,MW trip. 2026 covers January--November.}
+  \label{tab:yearly}
+  \begin{tabular}{lrrr}
+    \toprule
+    & 2024 & 2025 & 2026 \\
+    \midrule
+    Solar share, all hours & 3.8\% & 5.1\% & 7.7\% \\
+    Solar share, midday & 11.1\% & 14.8\% & 22.0\% \\
+    Thermal share, all hours & 29.5\% & 12.8\% & 22.8\% \\
+    $\Ek$ mean, midpoint [low, high] (GW$\cdot$s) & 42.9 [33.3, 52.4] & 40.5 [31.7, 49.3] & 43.2 [33.7, 52.8] \\
+    $\Ek$, 1st percentile, midpoint (GW$\cdot$s) & 33.5 & 32.0 & 31.3 \\
+    $\Hsys$, midday (s) & 4.25 & 3.87 & 3.80 \\
+    Hour of minimum average $\Ek$ & 03:00 & 03:00 & 09:00 \\
+    Worst-case RoCoF, 300\,MW trip (Hz/s) & 0.43 & 0.48 & 0.49 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Midday inertia fell while solar doubled.} Between 2024 and 2026 the midday solar share rose from 11.1\% to 22.0\% and midday $\Hsys$ fell from 4.25\,s to 3.80\,s, a decline of 10.5\%. \Cref{fig:profile} shows the shape of the change over the day. In 2024 and 2025 the system had the least inertia in the early morning, when demand is lowest. In 2026 the minimum moved to 09:00, as solar ramps up and displaces synchronous units, and the midday plateau of 2024 turned into a trough.
+
+\begin{figure}[t]
+  \centering
+  \begin{minipage}[t]{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figs/fig_daily_profile.pdf}
+    \caption{Average stored kinetic energy (midpoint) by hour of day and year. Shaded: midday hours. The minimum moves from 03:00 (2024, 2025) to 09:00 (2026).}
+    \label{fig:profile}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figs/fig_inertia_vs_solar.pdf}
+    \caption{Midday $\Hsys$ grouped by the solar share of the hour (bins with at least 50 hours). Line: median; band: 10th--90th percentile.}
+    \label{fig:bins}
+  \end{minipage}
+\end{figure}
+
+\paragraph{Solar is one driver; hydrology is the other.} Grouping the 3,195 midday hours by solar share (\cref{fig:bins}), the median $\Hsys$ falls from 4.29\,s when solar supplies 5--10\% of generation to 3.77\,s at 20--25\%. The highest bin (25--30\%, 171 hours) does not continue the trend, and the spread within each bin is wide. \Cref{fig:monthly} shows why: midday inertia tracks the thermal share closely. Thermal units have a higher $H$ than hydro units in our assumptions and are dispatched heavily in dry periods. In early 2024, during an El Ni\~no episode, thermal plants supplied close to 40\% of daily generation~\cite{larepublica2024}, which lifted midday inertia to 4.51\,s in April 2024. Midday inertia reached its lowest monthly value, 3.53\,s, in February 2026, and recovered to 4.07\,s by November 2026 as thermal dispatch rose again, while the midday solar share stayed near 22\%.
+
+To separate the two effects we regress hourly midday $\Hsys$ on the solar share $s_{\text{sol}}$ and the thermal share $s_{\text{th}}$ of generation:
+\begin{equation}
+  \Hsys = \underset{[4.04,\;4.11]}{4.08} \;-\; \underset{[2.45,\;2.81]}{2.63}\, s_{\text{sol}} \;+\; \underset{[1.62,\;1.77]}{1.70}\, s_{\text{th}}, \qquad R^2 = 0.74,\; n = 3{,}195,
+  \label{eq:reg}
+\end{equation}
+where shares are fractions and the brackets are 95\% confidence intervals from a bootstrap that resamples whole days (2,000 replicates, 1,065 days), which preserves the correlation between hours of the same day. Holding thermal dispatch constant, each additional 10 percentage points of solar share lowers midday inertia by 0.26\,s, about 6\% of the 2024 level. Solar share alone explains 31\% of the variance; adding the thermal share raises this to 74\%. The regression is descriptive, not causal: solar and thermal shares both respond to demand and hydrology.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.55\linewidth]{figs/fig_monthly_midday.pdf}
+  \caption{Monthly averages over midday hours. Top: solar and thermal shares of generation. Bottom: system inertia constant on a demand base. Inertia follows the thermal share, while solar adds a steady downward pressure.}
+  \label{fig:monthly}
+\end{figure}
+
+\paragraph{Frequency.} With the lower bound of $\Ek$, the largest initial RoCoF after a 300\,MW trip rose from 0.43\,Hz/s in 2024 to 0.48\,Hz/s in 2025 and 0.49\,Hz/s in 2026 (\cref{tab:yearly}). These values remain below the 1\,Hz/s limit now used in Ireland~\cite{eirgrid2024}, and they are initial values, which are higher than the 500\,ms rolling averages against which such limits are specified, so the comparison is conservative. The direction of the trend is the relevant result.
+
+\subsection{Sensitivity to the inertia constants}
+\label{sec:sensitivity}
+
+Every quantity in \cref{eq:bounds} is linear in the constants $H_t$. Scaling all of them by the same factor therefore scales $\Ek$ and $\Hsys$ by that factor and leaves every \emph{relative} change unchanged. With all constants 30\% lower, midday $\Hsys$ goes from 2.97\,s to 2.66\,s; with all constants 30\% higher, from 5.52\,s to 4.94\,s; in both cases the decline is the same $-10.5\%$. Absolute levels are more uncertain: the worst-case RoCoF in 2026 ranges from 0.38\,Hz/s (constants $+30\%$) to 0.70\,Hz/s (constants $-30\%$). A change in the \emph{relative} values of $H$ between hydro and thermal units would alter the weight of the thermal share in \cref{eq:reg}, but not the sign of the solar effect, since solar contributes no inertia under any choice.
+
+\subsection{From inertia to clearing time}
+
+Combining the two parts: if a system's inertia falls by 10.5\% at a given operating point, \cref{eq:sqrt} predicts that the CCT of every contingency falls by $1 - \sqrt{0.895} = 5.4\%$. In the WSCC benchmark, recomputing the most severe contingency with every $H$ multiplied by 0.895 gives a CCT of 152\,ms instead of 161\,ms (shaded band in \cref{fig:cct}). This is an illustration on a benchmark, not a statement about any specific Colombian contingency; it shows the order of magnitude of the margin that the observed change in generation mix has removed at midday.
+
+\section{Discussion and Limitations}
+
+The results describe a system that is losing inertia at the hours when solar produces most, at a rate that depends on hydrology as much as on solar growth. Several limitations should be kept in mind.
+
+\emph{Unit commitment.} The lower and upper bounds in \cref{eq:bounds} differ by about 44\% of the midpoint on average. The relative trends are robust to the choice of point inside the band, but absolute levels are not. Unit-level commitment data, if XM published it, would remove most of this uncertainty.
+
+\emph{Inertia constants.} We use generic values by technology~\cite{kundur1994,fernandez2019}, not plant-specific data, and ignore the inertia of motor loads and any synthetic inertia from converters~\cite{tamrakar2017}. \Cref{sec:sensitivity} shows that the main conclusion, the relative decline, does not depend on the overall level of the constants.
+
+\emph{Single-bus frequency model.} \Cref{eq:rocof} treats the SIN as one bus. Inertia is not uniformly distributed: the Caribbean coast relies more on thermal units and the interior on hydro, so regional RoCoF can differ from the system value.
+
+\emph{Classical stability model.} The $\sqrt{H}$ law is exact only without damping and controls, and the WSCC system is a benchmark, not Colombia's network. Detailed models with excitation and governor action will give different absolute CCTs; the value of the classical model here is transparency and fast sensitivity analysis.
+
+\emph{Outlook.} XM has warned of an El Ni\~no episode expected to peak between December 2026 and April 2027, with a high requirement for thermal generation~\cite{larepublica2026}. Our results suggest that heavy thermal dispatch will temporarily raise midday inertia, masking the underlying downward trend from solar growth, which will reappear when hydrology normalises.
+
+\section{Conclusion}
+
+Using only public data, we estimated hourly synchronous inertia in Colombia's power system from January 2024 to November 2026. Midday inertia fell by 10.5\% as the midday solar share doubled to 22\%, a relative change that does not depend on the assumed inertia constants, and the hour of minimum inertia moved from the night to the morning solar ramp. Thermal dispatch, driven by hydrology, moves inertia as much as solar does, so the trend is visible over years rather than months. In the classical model the critical clearing time scales exactly as $\sqrt{H}$, so the observed decline corresponds to roughly 5\% less time to clear a fault at the same operating point. Natural extensions are regional inertia estimates, a system frequency response model with governor action to estimate the frequency nadir~\cite{anderson1990}, and calibration against measured frequency events.
+
+\paragraph{Acknowledgments.} The author used an AI assistant (Claude, Anthropic) to help draft the manuscript text, prepare the paper figures and the regression analysis, and verify the bibliographic references. The author reviewed all content and takes full responsibility for it.
+
+\paragraph{Code and data availability.} All code, the processed XM dataset, the test suite and the scripts that produce every figure and table in this paper are available at \url{https://github.com/ferserna95/power-system-stability} under the MIT license. The XM data belong to XM S.A. E.S.P.
+
+\begin{thebibliography}{99}
+\small
+
+\bibitem{kundur1994}
+P.~Kundur, \emph{Power System Stability and Control}. New York, NY, USA: McGraw-Hill, 1994.
+
+\bibitem{kundur2004}
+P.~Kundur, J.~Paserba, V.~Ajjarapu, G.~Andersson, A.~Bose, C.~Ca\~nizares, N.~Hatziargyriou, D.~Hill, A.~Stankovic, C.~Taylor, T.~Van~Cutsem, and V.~Vittal, ``Definition and classification of power system stability: IEEE/CIGRE Joint Task Force on Stability Terms and Definitions,'' \emph{IEEE Trans. Power Syst.}, vol.~19, no.~2, pp.~1387--1401, May 2004, doi:10.1109/TPWRS.2004.825981.
+
+\bibitem{tielens2016}
+P.~Tielens and D.~Van~Hertem, ``The relevance of inertia in power systems,'' \emph{Renew. Sustain. Energy Rev.}, vol.~55, pp.~999--1009, 2016, doi:10.1016/j.rser.2015.11.016.
+
+\bibitem{ulbig2014}
+A.~Ulbig, T.~S. Borsche, and G.~Andersson, ``Impact of low rotational inertia on power system stability and operation,'' in \emph{Proc. 19th IFAC World Congress}, Cape Town, South Africa, Aug. 2014. arXiv:1312.6435.
+
+\bibitem{milano2018}
+F.~Milano, F.~D\"orfler, G.~Hug, D.~J. Hill, and G.~Verbi\v{c}, ``Foundations and challenges of low-inertia systems (invited paper),'' in \emph{Proc. Power Systems Computation Conference (PSCC)}, Dublin, Ireland, Jun. 2018, pp.~1--25.
+
+\bibitem{fernandez2019}
+A.~Fern\'andez-Guillam\'on, E.~G\'omez-L\'azaro, E.~Muljadi, and \'A.~Molina-Garc\'ia, ``Power systems with high renewable energy sources: A review of inertia and frequency control strategies over time,'' \emph{Renew. Sustain. Energy Rev.}, vol.~115, art.~109369, 2019.
+
+\bibitem{hatziargyriou2021}
+N.~Hatziargyriou, J.~Milanovi\'c, C.~Rahmann, V.~Ajjarapu, C.~Ca\~nizares, I.~Erlich, D.~Hill, I.~Hiskens, I.~Kamwa, B.~Pal, P.~Pourbeik, J.~Sanchez-Gasca, A.~Stankovi\'c, T.~Van~Cutsem, V.~Vittal, and C.~Vournas, ``Definition and classification of power system stability -- revisited \& extended,'' \emph{IEEE Trans. Power Syst.}, vol.~36, no.~4, pp.~3271--3281, Jul. 2021, doi:10.1109/TPWRS.2020.3041774.
+
+\bibitem{denholm2020}
+P.~Denholm, T.~Mai, R.~W. Kenyon, B.~Kroposki, and M.~O'Malley, ``Inertia and the power grid: A guide without the spin,'' National Renewable Energy Laboratory, Golden, CO, USA, Tech. Rep. NREL/TP-6A20-73856, May 2020, doi:10.2172/1659820.
+
+\bibitem{tamrakar2017}
+U.~Tamrakar, D.~Shrestha, M.~Maharjan, B.~P. Bhattarai, T.~M. Hansen, and R.~Tonkoski, ``Virtual inertia: Current trends and future directions,'' \emph{Appl. Sci.}, vol.~7, no.~7, art.~654, 2017, doi:10.3390/app7070654.
+
+\bibitem{eirgrid2024}
+E.~Fagan, ``Increasing the rate of change of frequency limit to $\pm$1\,Hz/s,'' EirGrid, presentation, 25 Jan. 2024. [Online]. Available: \url{https://renewables-grid.eu/app/uploads/2023/12/20242501_RoCoF_Limit_EirGrid.pdf}
+
+\bibitem{xmapi}
+XM S.A. E.S.P., ``API XM: public API for Colombian electricity market data.'' [Online]. Available: \url{https://github.com/EquipoAnaliticaXM/API_XM}. Accessed: Dec. 2026.
+
+\bibitem{anderson2003}
+P.~M. Anderson and A.~A. Fouad, \emph{Power System Control and Stability}, 2nd~ed. Piscataway, NJ, USA: IEEE Press/Wiley-Interscience, 2003.
+
+\bibitem{virtanen2020}
+P.~Virtanen, R.~Gommers, T.~E. Oliphant, \emph{et~al.}, ``SciPy 1.0: Fundamental algorithms for scientific computing in Python,'' \emph{Nat. Methods}, vol.~17, pp.~261--272, 2020, doi:10.1038/s41592-019-0686-2.
+
+\bibitem{dorfler2013}
+F.~D\"orfler and F.~Bullo, ``Kron reduction of graphs with applications to electrical networks,'' \emph{IEEE Trans. Circuits Syst. I, Reg. Papers}, vol.~60, no.~1, pp.~150--163, Jan. 2013, doi:10.1109/TCSI.2012.2215780.
+
+\bibitem{hairer1993}
+E.~Hairer, S.~P. N{\o}rsett, and G.~Wanner, \emph{Solving Ordinary Differential Equations I: Nonstiff Problems}, 2nd rev. ed., ser. Springer Series in Computational Mathematics, vol.~8. Berlin, Germany: Springer, 1993, doi:10.1007/978-3-540-78862-1.
+
+\bibitem{larepublica2024}
+La Rep\'ublica, ``Por fen\'omeno de El Ni\~no, nivel de embalses por debajo de 27\% prende alarmas,'' 20 Mar. 2024. [Online]. Available: \url{https://www.larepublica.co/economia/nivel-de-los-embalses-por-debajo-de-27-prenderia-las-alarmas-3824777}
+
+\bibitem{larepublica2026}
+La Rep\'ublica, ``Intensidad de fen\'omeno de El Ni\~no revive fantasma de racionamiento de agua,'' 24 Jun. 2026. [Online]. Available: \url{https://www.larepublica.co/economia/intensidad-de-fenomeno-del-nino-revive-fantasma-de-racionamiento-de-agua-4421713}
+
+\bibitem{anderson1990}
+P.~M. Anderson and M.~Mirheydar, ``A low-order system frequency response model,'' \emph{IEEE Trans. Power Syst.}, vol.~5, no.~3, pp.~720--729, Aug. 1990, doi:10.1109/59.65898.
+
+\end{thebibliography}
+\end{document}
