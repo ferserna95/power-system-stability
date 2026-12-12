@@ -6,9 +6,11 @@ tags: python, datascience, energy, opensource
 cover_image: https://raw.githubusercontent.com/ferserna95/power-system-stability/main/docs/devto/cover.png
 ---
 
-Solar is booming in Colombia. Between 2024 and 2026, the share of electricity coming from solar at midday doubled, from 11% to 22%. That is great news for emissions and prices. But it changes something most people never think about: **how much spinning mass is holding the grid steady**.
+Every few weeks a new solar park is announced in Colombia, and the conversation around them is almost always about megawatts, prices and emissions. What rarely comes up, at least with any technical rigor, is what photovoltaic plants *don't* bring to the grid: **inertia**. They connect through inverters, they have no rotating mass, and by default they contribute zero inertia. That detail tends to get lost in the hype.
 
-I'm an electrical engineer who now works in data engineering, and I wanted a number for that. Colombia's system operator, XM, publishes hourly generation for every plant, but not an estimate of grid inertia. So I built one from the public data, in Python, and open-sourced everything.
+I'm an electrical engineer who now works in data engineering, so I wanted to move that discussion from opinions to numbers. Colombia's system operator, XM, publishes hourly generation for every plant, but not an estimate of grid inertia. So I built one from the public data, in Python, and open-sourced everything.
+
+Spoiler: the results are what an engineer would expect. Colombia has a robust generation mix, built on hydropower with thermal plants as backup, and that is exactly what the data shows. The point isn't the surprise; it's having a number instead of a hunch.
 
 **TL;DR**
 
