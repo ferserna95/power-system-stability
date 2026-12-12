@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software or its results, please cite the preprint below."
+title: "power-system-stability (gridstab)"
+authors:
+  - family-names: Serna
+    given-names: Fernando
+license: MIT
+repository-code: "https://github.com/ferserna95/power-system-stability"
+preferred-citation:
+  type: article
+  title: "Losing Spin: Measuring the Decline of Synchronous Inertia in Colombia's Power System and Its Cost in Transient Stability Margin"
+  authors:
+    - family-names: Serna
+      given-names: Fernando
+  year: 2026
+  month: 12
+  publisher:
+    name: Zenodo
+  doi: "10.5281/zenodo.25108714"
+  url: "https://doi.org/10.5281/zenodo.25108714"

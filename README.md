@@ -4,10 +4,11 @@
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.12-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25108714.svg)](https://doi.org/10.5281/zenodo.25108714)
 
 **Transient stability of multimachine power grids, built from first principles and validated against the textbook benchmark.**
 
-> 📄 **Paper:** [*Losing Spin: Measuring the Decline of Synchronous Inertia in Colombia's Power System and Its Cost in Transient Stability Margin*](paper/Losing_Spin_Serna_2026.pdf) (preprint, December 2026). Source and scripts in [`paper/`](paper).
+> 📄 **Paper:** [*Losing Spin: Measuring the Decline of Synchronous Inertia in Colombia's Power System and Its Cost in Transient Stability Margin*](paper/Losing_Spin_Serna_2026.pdf) (preprint, December 2026), DOI [10.5281/zenodo.25108714](https://doi.org/10.5281/zenodo.25108714). Source and scripts in [`paper/`](paper).
 
 When a short circuit hits a transmission line, protection has a limited time to clear it before generators lose synchronism and the grid separates. That limit is the **critical clearing time (CCT)**. This project computes it for every contingency of a test grid, and measures how it shrinks as the grid loses inertia, which is what happens as solar and wind replace synchronous generators.
 
@@ -166,3 +167,9 @@ The classical model is the standard first-swing screening tool. It ignores excit
 ## License
 
 MIT
+
+## Citation
+
+If you use this code or the results, please cite:
+
+> F. Serna, "Losing Spin: Measuring the Decline of Synchronous Inertia in Colombia's Power System and Its Cost in Transient Stability Margin," preprint, Zenodo, Dec. 2026. doi:[10.5281/zenodo.25108714](https://doi.org/10.5281/zenodo.25108714)
