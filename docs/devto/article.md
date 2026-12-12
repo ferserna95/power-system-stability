@@ -1,5 +1,5 @@
 ---
-title: "I measured how much inertia Colombia's grid lost to solar, with 25,000 hours of public data and Python"
+title: "Colombia's grid lost 10% of its midday inertia as solar doubled. I measured it with Python"
 published: false
 description: "Midday inertia in Colombia's power grid fell 10.5% between 2024 and 2026 as the solar share doubled. Here is how I estimated it from public XM data, and why it matters for grid stability."
 tags: python, datascience, energy, opensource
@@ -110,17 +110,11 @@ The good news: everything is linear in `H`. If every constant is 30% higher or 3
 
 ## Result 3: what this means for stability
 
-Frequency is one side of the story. The other is **transient stability**: after a short circuit, protection has a limited time to clear the fault before generators swing out of step. That limit is the *critical clearing time* (CCT).
-
-To connect inertia to CCT, I wrote a small transient stability simulator (power flow, Kron reduction, swing equations integrated with SciPy) and validated it against the textbook WSCC 9-bus benchmark of Anderson and Fouad. In the classical model the result is clean: if you scale all inertia by a factor `s`, the dynamics just slow down by `√s`, so
-
-```
-CCT(s · H) = √s · CCT(H)
-```
+Inertia also decides how long protection has to clear a short circuit before generators fall out of step: the *critical clearing time* (CCT). I wrote a small transient stability simulator, validated against the textbook WSCC 9-bus system, and in the classical model the relation is exact: **CCT scales with the square root of inertia**.
 
 ![CCT vs inertia](https://raw.githubusercontent.com/ferserna95/power-system-stability/main/docs/devto/fig_cct_inertia.png)
 
-The simulation lands exactly on that curve. Plugging in Colombia's −10.5%: the most severe fault in the benchmark goes from **161 ms to 152 ms** of available clearing time, about 5% less. It's a benchmark, not Colombia's real network, but it shows the order of magnitude.
+So Colombia's −10.5% means about **5% less time to clear a fault**: 161 ms becomes 152 ms in the benchmark. It's a test system, not Colombia's network, but it gives the order of magnitude. The derivation and validation are in the paper.
 
 ## Should we panic?
 
