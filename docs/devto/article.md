@@ -1,6 +1,6 @@
 ---
 title: "Colombia's grid lost 10% of its midday inertia as solar doubled. I measured it with Python"
-published: false
+published: true
 description: "Midday inertia in Colombia's power grid fell 10.5% between 2024 and 2026 as the solar share doubled. Here is how I estimated it from public XM data, and why it matters for grid stability."
 tags: python, datascience, energy, opensource
 cover_image: https://raw.githubusercontent.com/ferserna95/power-system-stability/main/docs/devto/cover.png

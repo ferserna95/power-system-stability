@@ -9,6 +9,8 @@
 **Transient stability of multimachine power grids, built from first principles and validated against the textbook benchmark.**
 
 > 📄 **Paper:** [*Losing Spin: Measuring the Decline of Synchronous Inertia in Colombia's Power System and Its Cost in Transient Stability Margin*](paper/Losing_Spin_Serna_2026.pdf) (preprint, December 2026), DOI [10.5281/zenodo.25108714](https://doi.org/10.5281/zenodo.25108714). Source and scripts in [`paper/`](paper).
+>
+> ✍️ **Blog post:** [*Colombia's grid lost 10% of its midday inertia as solar doubled. I measured it with Python*](https://dev.to/ferserna95/colombias-grid-lost-10-of-its-midday-inertia-as-solar-doubled-i-measured-it-with-python-1bd1) (DEV Community), a shorter, non-technical walkthrough of the Colombia results.
 
 When a short circuit hits a transmission line, protection has a limited time to clear it before generators lose synchronism and the grid separates. That limit is the **critical clearing time (CCT)**. This project computes it for every contingency of a test grid, and measures how it shrinks as the grid loses inertia, which is what happens as solar and wind replace synchronous generators.
 
