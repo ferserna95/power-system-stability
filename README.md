@@ -1,4 +1,4 @@
-# ⚡ Power System Stability
+# Power System Stability
 
 [![tests](https://github.com/ferserna95/power-system-stability/actions/workflows/ci.yml/badge.svg)](https://github.com/ferserna95/power-system-stability/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.12-blue)](pyproject.toml)
