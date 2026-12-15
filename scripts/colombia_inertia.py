@@ -14,7 +14,7 @@ import pandas as pd
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
-from gridstab.inertia import InertiaAssumptions, build_indicators
+from gridstab.inertia import InertiaAssumptions, build_indicators, trend_sensitivity
 from plotstyle import OUT, THEMES, Theme, footer, header, legend_row, save, style
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "xm_hourly_by_technology.csv"
@@ -157,13 +157,29 @@ def tables(ind: pd.DataFrame, stats: pd.DataFrame) -> None:
     print()
     print(stats.assign(bin=[f"{b.left * 100:.0f}-{b.right * 100:.0f}%" for b in stats.index])
           .round(2).to_markdown(index=False))
-    s = InertiaAssumptions()
-    for f in (0.7, 1.3):
-        alt = build_indicators(pd.read_csv(DATA, parse_dates=["timestamp"], index_col="timestamp"),
-                               s.scaled(f))
-        m = alt[alt.index.hour.isin(MIDDAY)]
-        g = m.groupby(m.index.year).h_sys_mid.mean()
-        print(f"H x{f}: midday inertia {g[2024]:.2f} -> {g[2026]:.2f} s ({(g[2026] / g[2024] - 1) * 100:+.1f}%)")
+    print()
+    sensitivity()
+
+
+# H by technology varied one at a time, not all together: a common factor cancels out of
+# the relative change, but the mix shifted between years (thermal share 27% -> 10% -> 20%
+# at midday), so each technology's H can move the trend on its own.
+H_GRIDS = {
+    "+/-30% around the midpoint, each technology on its own":
+        {"hydro": (2.1, 3.0, 3.9), "thermal": (2.8, 4.0, 5.2), "cogeneration": (1.75, 2.5, 3.25)},
+    "Ends of Kundur's typical ranges (hydro 2-4 s, thermal 2.5-6 s)":
+        {"hydro": (2.0, 3.0, 4.0), "thermal": (2.5, 4.0, 6.0)},
+}
+
+
+def sensitivity() -> None:
+    raw = pd.read_csv(DATA, parse_dates=["timestamp"], index_col="timestamp")
+    rows = []
+    for name, grid in H_GRIDS.items():
+        out = trend_sensitivity(raw, grid, hours=MIDDAY, years=(2024, 2026))
+        rows.append({"H values": name, "Combinations": len(out),
+                     "Midday inertia change, 2024-2026": f"{out.change_pct.max():+.1f}% to {out.change_pct.min():+.1f}%"})
+    print(pd.DataFrame(rows).to_markdown(index=False))
 
 
 def main():

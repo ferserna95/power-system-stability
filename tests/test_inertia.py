@@ -7,6 +7,7 @@ from gridstab.inertia import (
     generation_mix,
     kinetic_energy,
     rocof,
+    trend_sensitivity,
 )
 
 A = InertiaAssumptions(H={"hydro": 3.0, "thermal": 4.0, "cogeneration": 2.5}, power_factor=0.9)
@@ -61,3 +62,31 @@ def test_indicators_columns():
     out = build_indicators(df, A)
     assert {"ek_mid", "h_sys_mid", "rocof_mid", "rocof_worst", "solar_share"} <= set(out.columns)
     assert out.rocof_worst[0] > out.rocof_mid[0]
+
+
+def two_years(thermal_last: float) -> pd.DataFrame:
+    """Midday hours of two years: same hydro, thermal output changes between them."""
+    idx = pd.to_datetime(["2024-03-01 12:00", "2026-03-01 12:00"])
+    return pd.DataFrame({"p_hydro": [600.0, 600.0], "cap_hydro": [600.0, 600.0],
+                         "p_thermal": [400.0, thermal_last], "cap_thermal": [400.0, thermal_last],
+                         "p_solar": [0.0, 400.0 - thermal_last], "demand": [1000.0, 1000.0]},
+                        index=idx)
+
+
+def test_uniform_scaling_cannot_move_the_trend():
+    df = two_years(thermal_last=100.0)
+    out = trend_sensitivity(df, {"hydro": (2.1, 3.0, 3.9), "thermal": (2.8, 4.0, 5.2)},
+                            hours=(12,), years=(2024, 2026))
+    assert len(out) == 9
+    same_factor = out[(out.H_hydro / 3.0).round(6) == (out.H_thermal / 4.0).round(6)]
+    assert same_factor.change_pct.round(9).nunique() == 1
+
+
+def test_per_technology_h_moves_the_trend_when_the_mix_shifts():
+    df = two_years(thermal_last=100.0)  # thermal falls, hydro steady
+    out = trend_sensitivity(df, {"thermal": (2.0, 6.0)}, hours=(12,), years=(2024, 2026))
+    low, high = out.set_index("H_thermal").change_pct[[2.0, 6.0]]
+    # losing thermal costs more inertia the more inertia each thermal MW carries
+    assert high < low < 0
+    # by hand: Ek = (3*600 + H*P_thermal)/0.9, demand constant
+    assert low == pytest.approx(((1800 + 200) / (1800 + 800) - 1) * 100)

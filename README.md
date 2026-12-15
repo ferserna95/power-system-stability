@@ -21,7 +21,7 @@ When a short circuit hits a transmission line, protection has a limited time to 
 - **Kron reduction** of the network to the generator internal nodes, for the pre-fault, fault-on and post-fault topologies
 - **Swing-equation simulation** of the fault and its clearing (SciPy `solve_ivp`, DOP853)
 - **Critical clearing time** by bisection, and **contingency screening** of a fault at each end of every line
-- **Inertia sensitivity**: the same analysis with every inertia constant H scaled down
+- **Inertia sensitivity**: the same analysis with every inertia constant H scaled down, and the Colombia trend with each technology's H varied on its own
 - **Colombia's real grid inertia**: hourly kinetic energy and RoCoF estimated from 25,560 hours of XM generation data
 
 ## Validation
@@ -124,9 +124,19 @@ The lowest-inertia hour of the day has moved from **03:00 (night, low demand) in
 
 **Findings**
 
-- Midday inertia per MW of demand fell **10.5%** from 2024 to 2026 while the midday solar share doubled. The relative drop is the same if every H is 30% lower or higher, so it does not depend on the assumed constants.
+- Midday inertia per MW of demand fell **10.5%** from 2024 to 2026 while the midday solar share doubled. The drop holds whatever inertia constants are assumed, but its size depends on them (table below).
 - Solar is not the only driver: hydrology and thermal dispatch move inertia by a similar amount from month to month (midday inertia recovered in the second half of 2026 with solar steady near 22%). The band in the last chart shows that spread.
 - The worst-case initial rate of change of frequency (RoCoF) after losing a 300 MW unit rose from 0.43 to 0.49 Hz/s. For reference, the all-island grid of Ireland and Northern Ireland operated with a 0.5 Hz/s limit and, after a multi-year trial, adopted 1 Hz/s (measured over a rolling 500 ms) in 2023 so it could run with more wind ([EirGrid](https://renewables-grid.eu/app/uploads/2023/12/20242501_RoCoF_Limit_EirGrid.pdf)). The values here are the initial RoCoF, which is higher than a 500 ms average, so the comparison is conservative; the trend still points the wrong way as solar keeps growing.
+
+**How much the result depends on the inertia constants.** Scaling every H by the same factor leaves the relative drop at exactly −10.5%, because the factor cancels out: that check tests the level, not the trend. The generation mix shifted between years (midday thermal share 27% in 2024, 10% in 2025, 20% in 2026), so each technology's H is varied on its own instead ([`trend_sensitivity`](src/gridstab/inertia.py), suggested in a [reader's comment](https://dev.to/ferserna95/colombias-grid-lost-10-of-its-midday-inertia-as-solar-doubled-i-measured-it-with-python-1bd1)):
+
+| H values tried | Combinations | Midday inertia, 2024 → 2026 |
+|---|---:|---|
+| Midpoint (hydro 3 s, thermal 4 s, cogeneration 2.5 s) | 1 | −10.5% |
+| ±30% around the midpoint, each technology on its own | 27 | −8.7% to −12.8% |
+| Ends of Kundur's typical ranges (hydro 2-4 s, thermal 2.5-6 s) | 9 | −8.4% to −13.5% |
+
+Inertia falls in every combination; the size of the drop is −10.5% within about ±3 points.
 
 **Limits.** This is an estimate from public data, not XM's operational inertia. It ignores motor-load inertia and the synthetic inertia some plants may provide, and RoCoF uses a single-bus model (no regional differences).
 
